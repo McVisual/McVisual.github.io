@@ -232,7 +232,7 @@ export default function App() {
       <aside className="side" aria-label="About this portfolio">
         <p className="side-kicker">Portfolio</p>
         <h1 className="side-name">{profile.name}</h1>
-        <p className="side-role">{profile.role}</p>
+        <p className="side-role">{profile.shortRole}</p>
         <p className="side-text">
           My resume, as a feed. Drag the screen up like a swipe, scroll, or use the arrow keys.
         </p>
@@ -551,9 +551,9 @@ function Visual({
             {profile.role}
           </p>
           <ul className="pills anim" style={{ '--d': '800ms' } as CSSProperties}>
-            <li>7+ years</li>
+            <li>7+ yrs Marketing Cloud</li>
+            <li>AMPscript</li>
             <li>SQL</li>
-            <li>Marketing Cloud</li>
             <li>CS degree</li>
           </ul>
           <p className="swipe-hint" aria-hidden="true">
@@ -590,51 +590,24 @@ function Visual({
           <p className="job-role anim" style={{ '--d': '180ms' } as CSSProperties}>
             {post.role}
           </p>
-          <ul className={post.metrics.length > 1 ? 'rings' : 'rings rings-one'}>
-            {post.metrics.map((m, i) => (
-              <li key={m.label} className="anim" style={{ '--d': `${300 + i * 140}ms` } as CSSProperties}>
-                <Ring metric={m} run={active} />
+          <ol className="flow" aria-label="How the work flows">
+            {post.flow.map((step, i) => (
+              <li key={step} className="flow-step" style={{ '--d': `${350 + i * 220}ms` } as CSSProperties}>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <ul className="tool-row" aria-label="Tools">
+            {post.tools.map((t, i) => (
+              <li key={t} className="pop" style={{ '--d': `${400 + post.flow.length * 220 + i * 60}ms` } as CSSProperties}>
+                {t}
               </li>
             ))}
           </ul>
           <button
             type="button"
             className="story-btn anim"
-            style={{ '--d': '600ms' } as CSSProperties}
-            onClick={(e) => onDetails(e.currentTarget)}
-            aria-haspopup="dialog"
-          >
-            Read the full story <ChevronRight size={18} aria-hidden="true" />
-          </button>
-        </div>
-      )
-    case 'project':
-      return (
-        <div className="v-project">
-          <span className="date-pill anim">{post.dates}</span>
-          <h2 className="post-title anim" style={{ '--d': '100ms' } as CSSProperties}>
-            {post.org}
-          </h2>
-          <p className="job-role anim" style={{ '--d': '180ms' } as CSSProperties}>
-            {post.role}
-          </p>
-          <ul className="bars">
-            {post.metrics.map((m, i) => (
-              <li key={m.label} className="anim" style={{ '--d': `${300 + i * 140}ms` } as CSSProperties}>
-                <div className="bar-top">
-                  <Counter metric={m} run={active} className="bar-num" />
-                  <span>{m.label}</span>
-                </div>
-                <span className="bar-track" aria-hidden="true">
-                  <span className="bar-fill" style={{ '--w': `${Math.min(100, m.value * 2)}%` } as CSSProperties} />
-                </span>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            className="story-btn anim"
-            style={{ '--d': '600ms' } as CSSProperties}
+            style={{ '--d': '500ms' } as CSSProperties}
             onClick={(e) => onDetails(e.currentTarget)}
             aria-haspopup="dialog"
           >
@@ -781,27 +754,6 @@ function Counter({ metric, run, className }: { metric: Metric; run: boolean; cla
       <span aria-hidden="true">{metricText(metric, n)}</span>
       <span className="sr-only">{metricText(metric)}</span>
     </span>
-  )
-}
-
-function Ring({ metric, run }: { metric: Metric; run: boolean }) {
-  const r = 42
-  const c = 2 * Math.PI * r
-  return (
-    <figure className="ring">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle className="ring-track" cx="50" cy="50" r={r} />
-        <circle
-          className="ring-fill"
-          cx="50"
-          cy="50"
-          r={r}
-          style={{ '--c': c, '--off': c * (1 - metric.value / 100) } as CSSProperties}
-        />
-      </svg>
-      <Counter metric={metric} run={run} className="ring-num" />
-      <figcaption>{metric.label}</figcaption>
-    </figure>
   )
 }
 

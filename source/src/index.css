@@ -845,10 +845,6 @@ kbd {
   font-size: 13px;
 }
 
-.post-project .date-pill {
-  margin-bottom: 12px;
-}
-
 .job-role {
   margin: 8px 0 0;
   font-weight: 600;
@@ -856,73 +852,69 @@ kbd {
   line-height: 1.35;
 }
 
-.rings {
+.flow {
   list-style: none;
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  counter-reset: none;
 }
 
-.rings-one {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 60%;
-}
-
-.ring {
+.flow-step {
   position: relative;
-  margin: 0;
-  display: grid;
-  justify-items: center;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-weight: 800;
+  font-size: clamp(13px, 3.7cqw, 15px);
+  opacity: 0.35;
+  transform: scale(0.92);
+  margin-right: 18px;
 }
 
-.ring svg {
-  width: 100%;
-  max-width: min(150px, 19cqh);
-  rotate: -90deg;
-}
-
-.ring circle {
-  fill: none;
-  stroke-width: 10;
-}
-
-.ring-track {
-  stroke: var(--soft);
-}
-
-.ring-fill {
-  stroke: var(--accent);
-  stroke-linecap: round;
-  stroke-dasharray: var(--c);
-  stroke-dashoffset: var(--c);
-  transition: stroke-dashoffset 1.2s var(--ease) 0.4s;
-}
-
-.post.is-active .ring-fill {
-  stroke-dashoffset: var(--off);
-}
-
-.ring-num {
+.flow-step:not(:last-child)::after {
+  content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  aspect-ratio: 1;
-  max-width: min(150px, 19cqh);
-  margin: 0 auto;
-  display: grid;
-  place-items: center;
-  font: 900 clamp(22px, 7.5cqw, 34px) / 1 var(--display);
-  font-variant-numeric: tabular-nums;
+  right: -16px;
+  top: 50%;
+  width: 14px;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.5;
 }
 
-.ring figcaption {
-  margin-top: 4px;
+.post.is-active .flow-step {
+  animation: light-up 0.5s var(--ease) var(--d, 0ms) forwards;
+}
+
+@keyframes light-up {
+  to {
+    opacity: 1;
+    transform: none;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+.tool-row {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tool-row li {
+  padding: 2px 10px;
+  border-radius: 8px;
+  border: 2px solid currentColor;
   font-weight: 700;
-  font-size: clamp(13px, 3.6cqw, 15px);
-  text-align: center;
+  font-size: clamp(12px, 3.4cqw, 14px);
 }
 
 .story-btn {
@@ -938,48 +930,6 @@ kbd {
   color: var(--bg);
   font-weight: 800;
   font-size: 15px;
-}
-
-.bars {
-  list-style: none;
-  margin: 18px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 16px;
-}
-
-.bar-top {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-weight: 700;
-}
-
-.bar-num {
-  font: 900 clamp(30px, 10cqw, 44px) / 1 var(--display);
-  font-variant-numeric: tabular-nums;
-}
-
-.bar-track {
-  display: block;
-  height: 14px;
-  margin-top: 6px;
-  border-radius: 8px;
-  background: var(--soft);
-  overflow: hidden;
-}
-
-.bar-fill {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: 8px;
-  background: var(--accent);
-  transition: width 1.2s var(--ease) 0.5s;
-}
-
-.post.is-active .bar-fill {
-  width: var(--w);
 }
 
 /* Carousel */
@@ -1533,8 +1483,14 @@ kbd {
     transition-delay: 0ms !important;
   }
 
+  .flow-step {
+    background: var(--accent) !important;
+    color: var(--on-accent) !important;
+  }
+
   .anim,
   .pop,
+  .flow-step,
   .slide-l,
   .slide-r,
   .note {

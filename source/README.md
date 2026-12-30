@@ -10,7 +10,7 @@ Jimmy's resume as a phone-style feed: visitors scroll (or swipe) through posts t
 
 ## Content
 
-All copy lives in `src/content.ts`, one entry per post. Every fact comes from the resume PDF in `public/assets/`. Keep it that way: no invented employers, dates or results.
+All copy lives in `src/content.ts`, one entry per post. Every fact comes from the resume PDF in `public/assets/` (Jimmy_Yoon_Resume.pdf) or his public GitHub repos. Keep it that way: no invented employers, dates or results.
 
 ## Interactions
 

@@ -34,7 +34,7 @@ This user-site repository serves static files from the `master` branch root. To 
 
 ## Content Sources
 
-- Resume PDF: `source/public/assets/JimmyYoon_Data_Analyst_Resume_2026.pdf`
+- Resume PDF: `source/public/assets/Jimmy_Yoon_Resume.pdf`
 - Previous version's artwork (not deployed): `source/art/papercraft-analytics-hero.png`
 - Optimized deployed hero asset: `assets/papercraft-analytics-hero.webp`
 - LinkedIn: `https://www.linkedin.com/in/jimmy-yoon-52953692`
