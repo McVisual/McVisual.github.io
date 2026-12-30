@@ -10,7 +10,7 @@ Jimmy's resume as a phone-style feed: visitors scroll (or swipe) through posts t
 
 ## Content
 
-All copy lives in `src/content.ts`, one entry per post. Every fact comes from the resume PDF in `public/assets/` (Jimmy_Yoon_Resume.pdf) or his public GitHub repos. Keep it that way: no invented employers, dates or results.
+All copy lives in `src/content.ts`, one entry per post, along with each post's colors and music settings. Every fact comes from the resume PDF in `public/assets/` (Jimmy_Yoon_Resume.pdf) or his public GitHub repos. Keep it that way: no invented employers, dates or results.
 
 ## Interactions
 
@@ -18,6 +18,8 @@ All copy lives in `src/content.ts`, one entry per post. Every fact comes from th
 - Double-tap or double-click a post to like it
 - Notes (speech bubble) opens the full resume bullets for that post
 - Share copies a deep link such as `https://mcvisual.github.io/#nationwide`
+- Click and drag with a mouse to swipe between posts and carousel cards
+- Tap for sound plays a short original loop for each post, synthesized in the browser (`src/music.ts`, no audio files)
 - Respects `prefers-reduced-motion`
 
 ## Run locally
@@ -33,6 +35,6 @@ npm run dev
 npm run build
 ```
 
-Then copy `dist/index.html`, `dist/favicon.svg` and `dist/assets/*` to the repository root (remove the old hashed `assets/index-*.js` and `.css` files), keep `.nojekyll`, and push to `master`.
+Then copy `dist/index.html`, `dist/favicon.svg` and `dist/assets/*` to the repository root (remove the old hashed `assets/index-*` and `assets/jimmy-*` files), keep `.nojekyll`, and push to `master`.
 
 `art/` holds the original papercraft artwork from the previous version; it is not deployed.

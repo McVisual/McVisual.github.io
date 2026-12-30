@@ -7,7 +7,6 @@ import {
   ChevronUp,
   Download,
   ExternalLink,
-  FolderGit2,
   GraduationCap,
   Heart,
   House,
@@ -15,12 +14,17 @@ import {
   MessageCircle,
   Music2,
   Plus,
+  Rocket,
   RotateCcw,
   Send,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { posts, profile, tabs, type Card, type Metric, type Post, type TabId } from './content'
+import { player } from './music'
+import photo from './jimmy.webp'
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -28,7 +32,7 @@ const prefersReducedMotion = () =>
 const tabIcons: Record<TabId, typeof House> = {
   home: House,
   work: Briefcase,
-  projects: FolderGit2,
+  build: Rocket,
   skills: Sparkles,
   contact: Mail,
 }
@@ -47,6 +51,32 @@ export default function App() {
   const wheelLock = useRef(0)
   const drag = useRef<{ y: number; top: number; t: number; from: number; moved: boolean; id: number } | null>(null)
   const swallowClick = useRef(false)
+  const [sound, setSound] = useState(false)
+
+  const toggleSound = () => {
+    if (sound) {
+      player.stop()
+      setSound(false)
+    } else {
+      player.play(posts[activeRef.current].music).catch(() => setSound(false))
+      setSound(true)
+    }
+  }
+
+  useEffect(() => {
+    if (sound) player.switchTo(posts[active].music)
+  }, [active, sound])
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden) {
+        player.stop()
+        setSound(false)
+      }
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [])
 
   const goTo = useCallback((index: number, instant = false) => {
     const feed = feedRef.current
@@ -54,6 +84,7 @@ export default function App() {
     const i = Math.max(0, Math.min(posts.length - 1, index))
     const el = feed.children[i] as HTMLElement | undefined
     if (!el) return
+    activeRef.current = i // so quick repeated presses keep moving forward
     feed.scrollTo({ top: el.offsetTop, behavior: instant || prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [])
 
@@ -232,7 +263,7 @@ export default function App() {
       <aside className="side" aria-label="About this portfolio">
         <p className="side-kicker">Portfolio</p>
         <h1 className="side-name">{profile.name}</h1>
-        <p className="side-role">{profile.shortRole}</p>
+        <p className="side-role">{profile.role}</p>
         <p className="side-text">
           My resume, as a feed. Drag the screen up like a swipe, scroll, or use the arrow keys.
         </p>
@@ -277,8 +308,19 @@ export default function App() {
             </div>
             <div className="topbar-row">
               <span className="topbar-title">{current.chapter}</span>
-              <span className="topbar-count" aria-live="polite">
-                {active + 1} / {posts.length}
+              <span className="topbar-right">
+                <span className="topbar-count" aria-live="polite">
+                  {active + 1} / {posts.length}
+                </span>
+                <button
+                  type="button"
+                  className={sound ? 'sound-btn is-on' : 'sound-btn'}
+                  aria-pressed={sound}
+                  onClick={toggleSound}
+                >
+                  {sound ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+                  <span>{sound ? 'Sound on' : 'Tap for sound'}</span>
+                </button>
               </span>
             </div>
           </header>
@@ -318,6 +360,7 @@ export default function App() {
                 onDetails={(el) => openSheet(i, el)}
                 onShare={() => share(post)}
                 onRestart={() => goTo(0)}
+                sound={sound}
               />
             ))}
           </main>
@@ -411,9 +454,10 @@ type PostProps = {
   onDetails: (trigger: HTMLElement) => void
   onShare: () => void
   onRestart: () => void
+  sound: boolean
 }
 
-function PostView({ post, index, active, liked, bursts, onLike, onDoubleTap, onDetails, onShare, onRestart }: PostProps) {
+function PostView({ post, index, active, liked, bursts, onLike, onDoubleTap, onDetails, onShare, onRestart, sound }: PostProps) {
   const lastTap = useRef({ t: 0, x: 0, y: 0 })
   const [more, setMore] = useState(false)
 
@@ -442,7 +486,7 @@ function PostView({ post, index, active, liked, bursts, onLike, onDoubleTap, onD
 
   return (
     <article
-      className={`post post-${post.kind}${active ? ' is-active' : ''}`}
+      className={`post post-${post.kind}${active ? ' is-active' : ''}${sound ? ' has-sound' : ''}`}
       data-i={index}
       id={post.id}
       style={style}
@@ -475,7 +519,7 @@ function PostView({ post, index, active, liked, bursts, onLike, onDoubleTap, onD
 
       <div className="rail">
         <a className="rail-avatar" href={profile.linkedin} target="_blank" rel="noreferrer" aria-label="Follow Jimmy on LinkedIn">
-          <span aria-hidden="true">{profile.initials}</span>
+          <img src={photo} alt="" width={48} height={48} />
           <span className="rail-plus" aria-hidden="true">
             <Plus size={12} strokeWidth={3} />
           </span>
@@ -537,13 +581,11 @@ function Visual({
     case 'intro':
       return (
         <div className="v-intro">
-          <div className="avatar-xl anim" aria-hidden="true">
-            {profile.initials}
-          </div>
-          <h2 className="hero-title">
+          <img className="avatar-xl anim" src={photo} alt="Jimmy Yoon" width={104} height={104} />
+          <h2 className="hero-title" aria-label={post.title}>
             {post.title.split(' ').map((w, i) => (
-              <span key={i} className="word anim" style={{ '--d': `${150 + i * 140}ms` } as CSSProperties}>
-                {w}{' '}
+              <span key={i} aria-hidden="true" className="word anim" style={{ '--d': `${150 + i * 140}ms` } as CSSProperties}>
+                {w}
               </span>
             ))}
           </h2>
@@ -551,10 +593,10 @@ function Visual({
             {profile.role}
           </p>
           <ul className="pills anim" style={{ '--d': '800ms' } as CSSProperties}>
-            <li>7+ yrs Marketing Cloud</li>
-            <li>AMPscript</li>
-            <li>SQL</li>
-            <li>CS degree</li>
+            <li>Marketing Cloud</li>
+            <li>Email development</li>
+            <li>Full stack</li>
+            <li>AI automation</li>
           </ul>
           <p className="swipe-hint" aria-hidden="true">
             <ChevronUp size={22} /> swipe up
@@ -592,15 +634,16 @@ function Visual({
           </p>
           <ol className="flow" aria-label="How the work flows">
             {post.flow.map((step, i) => (
-              <li key={step} className="flow-step" style={{ '--d': `${350 + i * 220}ms` } as CSSProperties}>
+              <li key={step} className="flow-step" style={{ '--d': `${350 + i * 200}ms` } as CSSProperties}>
                 {step}
               </li>
             ))}
           </ol>
-          <ul className="tool-row" aria-label="Tools">
-            {post.tools.map((t, i) => (
-              <li key={t} className="pop" style={{ '--d': `${400 + post.flow.length * 220 + i * 60}ms` } as CSSProperties}>
-                {t}
+          <ul className="results">
+            {post.results.map((m, i) => (
+              <li key={m.label} className="result anim" style={{ '--d': `${450 + post.flow.length * 200 + i * 120}ms` } as CSSProperties}>
+                <Counter metric={m} run={active} className="result-num" />
+                <span className="result-label">{m.label}</span>
               </li>
             ))}
           </ul>
@@ -624,22 +667,28 @@ function Visual({
       )
     case 'skills':
       return <Skills post={post} />
-    case 'education':
+    case 'tickets':
       return (
         <div className="v-edu">
           <h2 className="post-title anim">{post.title}</h2>
-          <ul className="tickets">
-            {post.schools.map((s, i) => (
+          <ul className={post.tickets.length > 2 ? 'tickets tickets-3' : 'tickets'}>
+            {post.tickets.map((t, i) => (
               <li
-                key={s.name}
+                key={t.what}
                 className={i % 2 ? 'ticket slide-r' : 'ticket slide-l'}
                 style={{ '--d': `${200 + i * 180}ms` } as CSSProperties}
               >
-                <GraduationCap size={28} aria-hidden="true" />
+                {post.id === 'education' ? (
+                  <GraduationCap size={26} aria-hidden="true" />
+                ) : (
+                  <Briefcase size={26} aria-hidden="true" />
+                )}
                 <div>
-                  <h3>{s.what}</h3>
-                  <p>{s.name}</p>
-                  <p className="ticket-when">{s.when}</p>
+                  <h3>{t.what}</h3>
+                  <p>
+                    {t.name} · <span className="ticket-when">{t.when}</span>
+                  </p>
+                  {t.text && <p className="ticket-text">{t.text}</p>}
                 </div>
               </li>
             ))}
@@ -659,7 +708,7 @@ function Visual({
             {post.title}
           </h2>
           <p className="contact-sub anim" style={{ '--d': '350ms' } as CSSProperties}>
-            You've seen the whole resume.
+            Based in {profile.location}.
           </p>
           <div className="contact-grid anim" style={{ '--d': '450ms' } as CSSProperties}>
             <a className="cbtn cbtn-main" href={`mailto:${profile.email}`}>
@@ -694,7 +743,7 @@ function Skills({ post }: { post: Extract<Post, { kind: 'skills' }> }) {
     <div className="v-skills">
       <h2 className="post-title anim">{post.title}</h2>
       <p className="skills-help anim" style={{ '--d': '80ms' } as CSSProperties}>
-        Tap a category.
+        Tap a category to see more.
       </p>
       <div className="skill-tabs anim" role="group" aria-label="Skill categories" style={{ '--d': '140ms' } as CSSProperties}>
         {post.groups.map((g, i) => (
@@ -709,18 +758,33 @@ function Skills({ post }: { post: Extract<Post, { kind: 'skills' }> }) {
           </button>
         ))}
       </div>
-      <ul className="chips" key={group.title} aria-label={group.title} aria-live="polite">
-        {group.items.map((item, ii) => (
-          <li key={item} className="chip pop" style={{ '--d': `${200 + ii * 55}ms` } as CSSProperties}>
-            {item}
-          </li>
-        ))}
-      </ul>
+      <div key={group.title} aria-live="polite">
+        {group.earlier && <p className="chips-label">Now</p>}
+        <ul className="chips" aria-label={group.earlier ? `${group.title}, now` : group.title}>
+          {group.items.map((item, ii) => (
+            <li key={item} className="chip pop" style={{ '--d': `${200 + ii * 45}ms` } as CSSProperties}>
+              {item}
+            </li>
+          ))}
+        </ul>
+        {group.earlier && (
+          <>
+            <p className="chips-label">Earlier in my career</p>
+            <ul className="chips chips-earlier" aria-label={`${group.title}, earlier in my career`}>
+              {group.earlier.map((item, ii) => (
+                <li key={item} className="chip pop" style={{ '--d': `${200 + (group.items.length + ii) * 45}ms` } as CSSProperties}>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
     </div>
   )
 }
 
-function useCount(target: number, run: boolean) {
+function useCount(target: number, run: boolean, decimals = 0) {
   const [value, setValue] = useState(0)
   const reduced = prefersReducedMotion()
   useEffect(() => {
@@ -730,7 +794,8 @@ function useCount(target: number, run: boolean) {
     const duration = 1100
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration)
-      setValue(Math.round(target * (1 - (1 - t) ** 3)))
+      const f = 10 ** decimals
+      setValue(Math.round(target * (1 - (1 - t) ** 3) * f) / f)
       if (t < 1) frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -738,17 +803,17 @@ function useCount(target: number, run: boolean) {
       cancelAnimationFrame(frame)
       setValue(0)
     }
-  }, [target, run, reduced])
+  }, [target, run, reduced, decimals])
   if (!run) return 0
   return reduced ? target : value
 }
 
 function metricText(m: Metric, n = m.value) {
-  return `${m.prefix ?? ''}${n}${m.suffix ?? ''}`
+  return `${m.prefix ?? ''}${n.toFixed(m.decimals ?? 0)}${m.suffix ?? ''}`
 }
 
 function Counter({ metric, run, className }: { metric: Metric; run: boolean; className: string }) {
-  const n = useCount(metric.value, run)
+  const n = useCount(metric.value, run, metric.decimals ?? 0)
   return (
     <span className={className}>
       <span aria-hidden="true">{metricText(metric, n)}</span>
@@ -850,6 +915,7 @@ function Carousel({ cards, label }: { cards: Card[]; label: string }) {
               {i + 1} of {cards.length}
             </p>
             <h3>{card.title}</h3>
+            {card.meta && <p className="slide-meta">{card.meta}</p>}
             <p className="slide-text">{card.text}</p>
             {card.tags && (
               <ul className="slide-tags">
@@ -860,7 +926,7 @@ function Carousel({ cards, label }: { cards: Card[]; label: string }) {
             )}
             {card.href && (
               <a className="slide-link" href={card.href} target="_blank" rel="noreferrer">
-                Open repo <ExternalLink size={16} aria-hidden="true" />
+                {card.linkLabel ?? 'Open'} <ExternalLink size={16} aria-hidden="true" />
               </a>
             )}
           </li>
@@ -934,9 +1000,7 @@ function DetailsSheet({ post, onClose }: { post: Post; onClose: () => void }) {
         <ul className="notes">
           {post.details.items.map((item, i) => (
             <li key={i} className="note" style={{ '--d': `${80 + i * 70}ms` } as CSSProperties}>
-              <span className="note-avatar" aria-hidden="true">
-                {profile.initials}
-              </span>
+              <img className="note-avatar" src={photo} alt="" width={34} height={34} />
               <div>
                 <p className="note-handle">
                   @{profile.handle} <Check size={13} aria-hidden="true" />
