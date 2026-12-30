@@ -1,590 +1,918 @@
-import { useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import {
-  ArrowRight,
-  CheckCircle2,
+  Briefcase,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Download,
   ExternalLink,
-  FileText,
-  FolderOpen,
-  GitBranch,
-  Link2,
+  FolderGit2,
+  GraduationCap,
+  Heart,
+  House,
   Mail,
-  Rocket,
+  MessageCircle,
+  Music2,
+  Plus,
+  RotateCcw,
   Send,
   Sparkles,
+  X,
 } from 'lucide-react'
-import { motion, MotionConfig, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import {
-  capabilities,
-  education,
-  experience,
-  featuredCaseStudy,
-  heroStats,
-  navItems,
-  profile,
-  projects,
-  sceneryCards,
-  sceneryTools,
-  skillGroups,
-} from './content'
+import { posts, profile, tabs, type Card, type Metric, type Post, type TabId } from './content'
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 26 },
-  visible: { opacity: 1, y: 0 },
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const tabIcons: Record<TabId, typeof House> = {
+  home: House,
+  work: Briefcase,
+  projects: FolderGit2,
+  skills: Sparkles,
+  contact: Mail,
 }
 
-function App() {
-  const storyRef = useRef<HTMLElement | null>(null)
-  const { scrollYProgress } = useScroll({
-    target: storyRef,
-    offset: ['start start', 'end end'],
-  })
+type Burst = { key: number; post: number; x: number; y: number }
+
+export default function App() {
+  const feedRef = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState(0)
+  const activeRef = useRef(0)
+  const [liked, setLiked] = useState<Record<string, boolean>>({})
+  const [sheet, setSheet] = useState<number | null>(null)
+  const sheetTrigger = useRef<HTMLElement | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [bursts, setBursts] = useState<Burst[]>([])
+  const wheelLock = useRef(0)
+
+  const goTo = useCallback((index: number, instant = false) => {
+    const feed = feedRef.current
+    if (!feed) return
+    const i = Math.max(0, Math.min(posts.length - 1, index))
+    const el = feed.children[i] as HTMLElement | undefined
+    if (!el) return
+    feed.scrollTo({ top: el.offsetTop, behavior: instant || prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [])
+
+  // Track which post fills the screen.
+  useEffect(() => {
+    const feed = feedRef.current
+    if (!feed) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const i = Number((entry.target as HTMLElement).dataset.i)
+            activeRef.current = i
+            setActive(i)
+          }
+        }
+      },
+      { root: feed, threshold: 0.6 },
+    )
+    Array.from(feed.children).forEach((child) => observer.observe(child))
+    return () => observer.disconnect()
+  }, [])
+
+  // Deep links: #nationwide opens that post.
+  useEffect(() => {
+    const fromHash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1))
+      const i = posts.findIndex((p) => p.id === id)
+      if (i >= 0 && i !== activeRef.current) goTo(i, true)
+    }
+    fromHash()
+    window.addEventListener('hashchange', fromHash)
+    return () => window.removeEventListener('hashchange', fromHash)
+  }, [goTo])
+
+  useEffect(() => {
+    try {
+      const url = active === 0 ? window.location.pathname + window.location.search : `#${posts[active].id}`
+      window.history.replaceState(null, '', url)
+    } catch {
+      /* some preview frames refuse history changes */
+    }
+  }, [active])
+
+  const closeSheet = useCallback(() => {
+    setSheet(null)
+    window.setTimeout(() => sheetTrigger.current?.focus(), 0)
+  }, [])
+
+  // Keyboard: arrows, PageUp/PageDown, j/k, Home/End.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (sheet !== null) {
+        if (e.key === 'Escape') closeSheet()
+        return
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const target = e.target as HTMLElement
+      if (target.closest('input, textarea, select')) return
+      const k = e.key
+      if (k === 'ArrowDown' || k === 'PageDown' || k === 'j') {
+        e.preventDefault()
+        goTo(activeRef.current + 1)
+      } else if (k === 'ArrowUp' || k === 'PageUp' || k === 'k') {
+        e.preventDefault()
+        goTo(activeRef.current - 1)
+      } else if (k === 'Home') {
+        e.preventDefault()
+        goTo(0)
+      } else if (k === 'End') {
+        e.preventDefault()
+        goTo(posts.length - 1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheet, goTo, closeSheet])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(null), 2400)
+    return () => window.clearTimeout(t)
+  }, [toast])
+
+  // Scrolling the page around the phone also moves the feed.
+  const onPageWheel = (e: React.WheelEvent) => {
+    if (sheet !== null || feedRef.current?.contains(e.target as Node)) return
+    if (Math.abs(e.deltaY) < 8) return
+    const now = Date.now()
+    if (now - wheelLock.current < 650) return
+    wheelLock.current = now
+    goTo(activeRef.current + (e.deltaY > 0 ? 1 : -1))
+  }
+
+  const toggleLike = (id: string, value?: boolean) =>
+    setLiked((prev) => ({ ...prev, [id]: value ?? !prev[id] }))
+
+  const burstId = useRef(0)
+  const burst = (post: number, x: number, y: number) => {
+    const key = ++burstId.current
+    setBursts((b) => [...b, { key, post, x, y }])
+    window.setTimeout(() => setBursts((b) => b.filter((item) => item.key !== key)), 900)
+  }
+
+  const share = async (post: Post) => {
+    const url = `${profile.site}#${post.id}`
+    try {
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ title: `${post.title} · ${profile.name}`, url })
+        return
+      }
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setToast('Link copied')
+    } catch {
+      setToast(url)
+    }
+  }
+
+  const openSheet = (i: number, trigger: HTMLElement) => {
+    sheetTrigger.current = trigger
+    setSheet(i)
+  }
+
+  const current = posts[active]
+  const screenStyle = {
+    '--cur-bg': current.theme.bg,
+    '--cur-ink': current.theme.ink,
+  } as CSSProperties
 
   return (
-    <MotionConfig reducedMotion="user">
-      <a className="skip-link" href="#main">
-        Skip to portfolio content
-      </a>
-      <Header />
-      <main id="main" ref={storyRef} className="story-shell">
-        <StoryScenery progress={scrollYProgress} />
-        <div className="story-panels">
-          <HeroPanel />
-          <AboutPanel />
-          <ExperiencePanel />
-          <SkillsPanel />
-          <ProjectsPanel />
-          <CaseStudyPanel />
-          <ResumePanel />
-          <ContactPanel />
-        </div>
-      </main>
-    </MotionConfig>
-  )
-}
+    <div className="page" onWheel={onPageWheel} style={screenStyle}>
+      <div className="glow" aria-hidden="true" />
 
-function Header() {
-  return (
-    <header className="site-header">
-      <a className="brand-mark" href="#hero" aria-label="Jimmy Yoon home">
-        <span className="brand-initials">JY</span>
-        <span>
-          <strong>Jimmy Yoon</strong>
-          <small>Analytics IC</small>
-        </span>
-      </a>
-      <nav aria-label="Primary navigation">
-        {navItems.map((item) => (
-          <a key={item.href} href={item.href}>
-            {item.label}
+      <aside className="side" aria-label="About this portfolio">
+        <p className="side-kicker">Portfolio</p>
+        <h1 className="side-name">{profile.name}</h1>
+        <p className="side-role">{profile.role}</p>
+        <p className="side-text">
+          My resume, as a feed. Scroll inside the phone, or use the arrow keys.
+        </p>
+        <nav aria-label="Jump to a post">
+          <ol className="chapters">
+            {posts.map((p, i) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={i === active ? 'chapter is-on' : 'chapter'}
+                  aria-current={i === active ? 'true' : undefined}
+                  onClick={() => goTo(i)}
+                  style={{ '--dot': p.theme.bg } as CSSProperties}
+                >
+                  <span className="chapter-dot" aria-hidden="true" />
+                  {p.chapter}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="side-links">
+          <a className="btn btn-ink" href={profile.resumeHref} target="_blank" rel="noreferrer">
+            <Download size={18} aria-hidden="true" /> Resume (PDF)
           </a>
-        ))}
-      </nav>
-      <a className="header-resume" href={profile.resumeHref} download>
-        <Download size={17} aria-hidden="true" />
-        <span>Resume</span>
-      </a>
-    </header>
-  )
-}
+          <a className="btn btn-line" href={profile.linkedin} target="_blank" rel="noreferrer">
+            LinkedIn
+          </a>
+        </div>
+      </aside>
 
-function StoryScenery({ progress }: { progress: ReturnType<typeof useScroll>['scrollYProgress'] }) {
-  const shouldReduceMotion = useReducedMotion()
-  const trackX = useTransform(progress, [0, 1], ['0vw', '-560vw'])
-  const cloudX = useTransform(progress, [0, 1], ['0vw', '-210vw'])
-  const foregroundX = useTransform(progress, [0, 1], ['0vw', '-650vw'])
+      <div className="phone">
+        <div className="screen">
+          <StatusBar />
+          <div className="island" aria-hidden="true" />
 
-  return (
-    <div className="scenery" aria-hidden="true">
-      <motion.div className="cloud-strip" style={{ x: shouldReduceMotion ? 0 : cloudX }}>
-        <span className="paper-cloud cloud-one" />
-        <span className="paper-cloud cloud-two" />
-        <span className="paper-cloud cloud-three" />
-        <span className="paper-cloud cloud-four" />
-      </motion.div>
+          <header className="topbar">
+            <div className="progress" aria-hidden="true">
+              {posts.map((p, i) => (
+                <span key={p.id} className={i <= active ? 'seg is-on' : 'seg'} />
+              ))}
+            </div>
+            <div className="topbar-row">
+              <span className="topbar-title">{current.chapter}</span>
+              <span className="topbar-count" aria-live="polite">
+                {active + 1} / {posts.length}
+              </span>
+            </div>
+          </header>
 
-      <motion.div className="world-track" style={{ x: shouldReduceMotion ? 0 : trackX }}>
-        <div className="ground ground-green" />
-        <div className="ground ground-blue" />
-        <div className="ground ground-coral" />
-        <div className="ground ground-slate" />
-        <PaperDashboard className="dashboard-one" />
-        <PaperDashboard className="dashboard-two" />
-        <PaperNotebook />
-        <PaperLighthouse />
-        <PaperTent />
-        <PaperMailbox />
-        {sceneryCards.map((card) => (
-          <span key={card.className} className={card.className}>
-            {card.label}
-          </span>
-        ))}
-      </motion.div>
+          <main
+            id="feed"
+            className="feed"
+            ref={feedRef}
+            tabIndex={-1}
+            aria-label={`${profile.name}'s resume feed`}
+          >
+            {posts.map((post, i) => (
+              <PostView
+                key={post.id}
+                post={post}
+                index={i}
+                active={i === active}
+                liked={!!liked[post.id]}
+                bursts={bursts.filter((b) => b.post === i)}
+                onLike={() => toggleLike(post.id)}
+                onDoubleTap={(x, y) => {
+                  toggleLike(post.id, true)
+                  burst(i, x, y)
+                }}
+                onDetails={(el) => openSheet(i, el)}
+                onShare={() => share(post)}
+                onRestart={() => goTo(0)}
+              />
+            ))}
+          </main>
 
-      <motion.div className="foreground-strip" style={{ x: shouldReduceMotion ? 0 : foregroundX }}>
-        <PaperCart />
-        {sceneryTools.map((Icon, index) => (
-          <span key={`tool-token-${index}`} className={`tool-token token-${index + 1}`}>
-            <Icon size={24} strokeWidth={2.2} aria-hidden="true" />
-          </span>
-        ))}
-      </motion.div>
+          <nav className="tabbar" aria-label="Sections">
+            {tabs.map((t) => {
+              const Icon = tabIcons[t.id]
+              const first = posts.findIndex((p) => p.tab === t.id)
+              const on = current.tab === t.id
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={on ? 'tab is-on' : 'tab'}
+                  aria-current={on ? 'true' : undefined}
+                  onClick={() => goTo(first)}
+                >
+                  <Icon size={22} aria-hidden="true" strokeWidth={on ? 2.6 : 2} />
+                  <span>{t.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+
+          {sheet !== null && <DetailsSheet post={posts[sheet]} onClose={closeSheet} />}
+          <div className={toast ? 'toast is-on' : 'toast'} role="status">
+            {toast}
+          </div>
+        </div>
+      </div>
+
+      <p className="hint" aria-hidden="true">
+        <kbd>↑</kbd> <kbd>↓</kbd> to scroll · double-click a post to like it
+      </p>
     </div>
   )
 }
 
-function HeroPanel() {
+function StatusBar() {
+  const [time, setTime] = useState(() => clock())
+  useEffect(() => {
+    const t = window.setInterval(() => setTime(clock()), 20000)
+    return () => window.clearInterval(t)
+  }, [])
   return (
-    <section id="hero" className="story-panel hero-panel" aria-labelledby="hero-title">
-      <motion.div
-        className="hero-copy"
-        variants={fadeUp}
-        initial="hidden"
-        animate="visible"
-        transition={{ duration: 0.55, ease: 'easeOut' }}
-      >
-        <p className="eyebrow">{profile.role}</p>
-        <h1 id="hero-title">
-          <span>{profile.name}</span>
-          {profile.headline}
-        </h1>
-        <p className="hero-summary">{profile.summary}</p>
-        <div className="button-row" aria-label="Primary actions">
-          <a className="paper-button button-dark" href={profile.resumeHref} download>
-            <Download size={18} aria-hidden="true" />
-            Resume
-          </a>
-          <a className="paper-button" href="#projects">
-            <FolderOpen size={18} aria-hidden="true" />
-            Projects
-          </a>
-          <a className="paper-button" href={`mailto:${profile.email}`}>
-            <Mail size={18} aria-hidden="true" />
-            Contact
-          </a>
-        </div>
-        <dl className="hero-stats">
-          {heroStats.map((stat) => (
-            <div key={stat.label}>
-              <dt>{stat.value}</dt>
-              <dd>{stat.label}</dd>
-            </div>
-          ))}
-        </dl>
-      </motion.div>
-
-      <motion.figure
-        className="hero-art"
-        initial={{ opacity: 0, y: 28, rotate: 1.5 }}
-        animate={{ opacity: 1, y: 0, rotate: -1 }}
-        transition={{ duration: 0.65, delay: 0.1, ease: 'easeOut' }}
-      >
-        <img
-          src="/assets/papercraft-analytics-hero.webp"
-          alt="Papercraft analytics notebook with charts, dashboard cards, laptop, pencils, and spreadsheet notes"
-        />
-        <figcaption>analytics notebook</figcaption>
-      </motion.figure>
-
-      <a className="scroll-cue" href="#about" aria-label="Scroll to about section">
-        <span>scroll / drag to explore</span>
-        <ArrowRight size={18} aria-hidden="true" />
-      </a>
-    </section>
+    <div className="statusbar" aria-hidden="true">
+      <span className="status-time">{time}</span>
+      <span className="status-icons">
+        <svg width="18" height="12" viewBox="0 0 18 12">
+          <rect x="0" y="8" width="3" height="4" rx="1" />
+          <rect x="5" y="5.5" width="3" height="6.5" rx="1" />
+          <rect x="10" y="3" width="3" height="9" rx="1" />
+          <rect x="15" y="0" width="3" height="12" rx="1" />
+        </svg>
+        <svg width="16" height="12" viewBox="0 0 16 12">
+          <path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.3-1.4A10.4 10.4 0 0 0 8 .2 10.4 10.4 0 0 0 .7 3.2L2 4.6a8.5 8.5 0 0 1 6-2.4Zm0 3.9c1.3 0 2.5.5 3.4 1.3l1.3-1.4A7 7 0 0 0 8 4.1a7 7 0 0 0-4.7 1.9l1.3 1.4C5.5 6.6 6.7 6.1 8 6.1Zm0 3.7L9.9 8a2.8 2.8 0 0 0-3.8 0L8 9.8Z" />
+        </svg>
+        <svg width="27" height="13" viewBox="0 0 27 13">
+          <rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5" />
+          <rect x="2" y="2" width="17" height="9" rx="2" />
+          <rect x="24.5" y="4.5" width="2" height="4" rx="1" opacity=".5" />
+        </svg>
+      </span>
+    </div>
   )
 }
 
-function AboutPanel() {
+// Black or white text, whichever reads better on a given background colour.
+function inkOn(hex: string) {
+  const n = parseInt(hex.slice(1), 16)
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const lum = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+  return (lum + 0.05) / 0.05 > 1.05 / (lum + 0.05) ? '#111111' : '#ffffff'
+}
+
+function clock() {
+  return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')
+}
+
+type PostProps = {
+  post: Post
+  index: number
+  active: boolean
+  liked: boolean
+  bursts: Burst[]
+  onLike: () => void
+  onDoubleTap: (x: number, y: number) => void
+  onDetails: (trigger: HTMLElement) => void
+  onShare: () => void
+  onRestart: () => void
+}
+
+function PostView({ post, index, active, liked, bursts, onLike, onDoubleTap, onDetails, onShare, onRestart }: PostProps) {
+  const lastTap = useRef({ t: 0, x: 0, y: 0 })
+  const [more, setMore] = useState(false)
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('button, a, [data-hscroll]')) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const now = Date.now()
+    const prev = lastTap.current
+    if (now - prev.t < 320 && Math.hypot(x - prev.x, y - prev.y) < 40) {
+      onDoubleTap(x, y)
+      lastTap.current = { t: 0, x: 0, y: 0 }
+    } else {
+      lastTap.current = { t: now, x, y }
+    }
+  }
+
+  const style = {
+    '--bg': post.theme.bg,
+    '--ink': post.theme.ink,
+    '--accent': post.theme.accent,
+    '--soft': post.theme.soft,
+    '--on-accent': inkOn(post.theme.accent),
+  } as CSSProperties
+
   return (
-    <ChapterSection
-      id="about"
-      eyebrow="About"
-      title="An analyst who stays close to both the question and the workflow."
-      className="about-panel"
+    <article
+      className={`post post-${post.kind}${active ? ' is-active' : ''}`}
+      data-i={index}
+      id={post.id}
+      style={style}
+      aria-roledescription="post"
+      aria-label={`${index + 1} of ${posts.length}: ${post.title}`}
+      onPointerUp={onPointerUp}
     >
-      <div className="about-layout">
-        <div className="paper-note large-note">
-          <p>
-            I work where analysis meets execution: SQL-backed workflows, web and email development,
-            Google Analytics, Salesforce Marketing Cloud reporting, customer segmentation, and
-            campaign testing.
-          </p>
-          <p>
-            My strongest work starts with an unclear business question and ends with something a
-            team can use: a KPI definition, a dashboard, an automated report, a QA path, or a clear
-            recommendation for what to change next.
-          </p>
-        </div>
-        <div className="capability-grid" aria-label="Analytics strengths">
-          {capabilities.map((capability) => (
-            <motion.article
-              className="capability-card"
-              key={capability.title}
-              variants={fadeUp}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.4 }}
-              transition={{ duration: 0.45 }}
-            >
-              <capability.icon size={28} aria-hidden="true" />
-              <h3>{capability.title}</h3>
-              <p>{capability.text}</p>
-            </motion.article>
-          ))}
-        </div>
+      <div className="visual">
+        <Visual post={post} active={active} onDetails={onDetails} onRestart={onRestart} />
       </div>
-    </ChapterSection>
-  )
-}
 
-function ExperiencePanel() {
-  return (
-    <ChapterSection
-      id="experience"
-      eyebrow="Experience"
-      title="Resume experience reframed around analyst IC impact."
-      className="experience-panel"
-    >
-      <div className="timeline">
-        {experience.map((role, index) => (
-          <motion.article
-            className="timeline-card"
-            key={`${role.company}-${role.dates}`}
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.45, delay: index * 0.08 }}
+      <div className="meta">
+        <p className="handle">
+          @{profile.handle} <span className="handle-chapter">· {post.chapter}</span>
+        </p>
+        <p className={more ? 'caption is-open' : 'caption'}>{post.caption}</p>
+        {post.caption.length > 80 && (
+          <button type="button" className="more" onClick={() => setMore((m) => !m)} aria-expanded={more}>
+            {more ? 'less' : 'more'}
+          </button>
+        )}
+        <p className="tags">{post.tags.map((t) => `#${t}`).join(' ')}</p>
+        <p className="sound">
+          <Music2 size={14} aria-hidden="true" />
+          <span className="marquee">
+            <span>{post.sound}</span>
+          </span>
+        </p>
+      </div>
+
+      <div className="rail">
+        <a className="rail-avatar" href={profile.linkedin} target="_blank" rel="noreferrer" aria-label="Follow Jimmy on LinkedIn">
+          <span aria-hidden="true">{profile.initials}</span>
+          <span className="rail-plus" aria-hidden="true">
+            <Plus size={12} strokeWidth={3} />
+          </span>
+        </a>
+        <button
+          type="button"
+          className={liked ? 'rail-btn is-liked' : 'rail-btn'}
+          aria-pressed={liked}
+          onClick={onLike}
+        >
+          <Heart size={30} aria-hidden="true" fill={liked ? 'currentColor' : 'none'} />
+          <span>{liked ? 'Liked' : 'Like'}</span>
+        </button>
+        {post.details && (
+          <button
+            type="button"
+            className="rail-btn"
+            onClick={(e) => onDetails(e.currentTarget)}
+            aria-haspopup="dialog"
           >
-            <div className="timeline-pin" />
-            <div className="timeline-topline">
-              <span>{role.dates}</span>
-              <strong>{role.company}</strong>
-            </div>
-            <h3>{role.title}</h3>
-            <p>{role.summary}</p>
-            <ul>
-              {role.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-          </motion.article>
-        ))}
+            <MessageCircle size={30} aria-hidden="true" />
+            <span>{post.details.items.length} notes</span>
+          </button>
+        )}
+        <a className="rail-btn" href={profile.resumeHref} target="_blank" rel="noreferrer">
+          <Download size={30} aria-hidden="true" />
+          <span>Resume</span>
+        </a>
+        <button type="button" className="rail-btn" onClick={onShare}>
+          <Send size={28} aria-hidden="true" />
+          <span>Share</span>
+        </button>
+        <span className="disc" aria-hidden="true">
+          <span>{profile.initials}</span>
+        </span>
       </div>
-    </ChapterSection>
+
+      {bursts.map((b) => (
+        <span key={b.key} className="burst" style={{ left: b.x, top: b.y }} aria-hidden="true">
+          <Heart size={96} fill="currentColor" strokeWidth={0} />
+        </span>
+      ))}
+    </article>
   )
 }
 
-function SkillsPanel() {
-  return (
-    <ChapterSection
-      id="skills"
-      eyebrow="Skills"
-      title="Analytics, tools, growth context, and business communication."
-      className="skills-panel"
-    >
-      <div className="skill-grid">
-        {skillGroups.map((group, index) => (
-          <motion.article
-            className="skill-card"
-            key={group.title}
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45, delay: index * 0.06 }}
-          >
-            <div className="card-heading">
-              <group.icon size={24} aria-hidden="true" />
-              <h3>{group.title}</h3>
-            </div>
-            <ul className="tag-list">
-              {group.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </motion.article>
-        ))}
-      </div>
-    </ChapterSection>
-  )
-}
-
-function ProjectsPanel() {
-  return (
-    <ChapterSection
-      id="projects"
-      eyebrow="Projects"
-      title="Mini data case studies and technical builds."
-      className="projects-panel"
-    >
-      <div className="project-grid">
-        {projects.map((project, index) => {
-          const isExternal = project.href.startsWith('http')
-          return (
-            <motion.article
-              className="project-card"
-              key={project.name}
-              variants={fadeUp}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.45, delay: index * 0.06 }}
-            >
-              <div className="project-topline">
-                <span>{project.eyebrow}</span>
-                <a
-                  href={project.href}
-                  target={isExternal ? '_blank' : undefined}
-                  rel={isExternal ? 'noreferrer' : undefined}
-                  aria-label={`${project.linkLabel} for ${project.name}`}
-                >
-                  {project.linkLabel}
-                  {isExternal ? (
-                    <ExternalLink size={15} aria-hidden="true" />
-                  ) : (
-                    <ArrowRight size={15} aria-hidden="true" />
-                  )}
-                </a>
-              </div>
-              <h3>{project.name}</h3>
-              <dl className="case-mini">
-                <div>
-                  <dt>Problem</dt>
-                  <dd>{project.problem}</dd>
-                </div>
-                <div>
-                  <dt>Approach</dt>
-                  <dd>{project.approach}</dd>
-                </div>
-                <div>
-                  <dt>Result</dt>
-                  <dd>{project.result}</dd>
-                </div>
-              </dl>
-              <ul className="tag-list compact">
-                {project.tools.map((tool) => (
-                  <li key={tool}>{tool}</li>
-                ))}
-              </ul>
-            </motion.article>
-          )
-        })}
-      </div>
-    </ChapterSection>
-  )
-}
-
-function CaseStudyPanel() {
-  return (
-    <ChapterSection
-      id="case-study"
-      eyebrow="Featured case study"
-      title={featuredCaseStudy.title}
-      subtitle={featuredCaseStudy.subtitle}
-      className="case-study-panel"
-    >
-      <div className="case-study-grid">
-        {featuredCaseStudy.steps.map((step, index) => (
-          <motion.article
-            className="case-step"
-            key={step.label}
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45, delay: index * 0.05 }}
-          >
-            <span>{String(index + 1).padStart(2, '0')}</span>
-            <h3>{step.label}</h3>
-            <p>{step.text}</p>
-          </motion.article>
-        ))}
-      </div>
-    </ChapterSection>
-  )
-}
-
-function ResumePanel() {
-  return (
-    <ChapterSection
-      id="resume"
-      eyebrow="Resume"
-      title="A clean PDF for recruiter review."
-      className="resume-panel"
-    >
-      <div className="resume-layout">
-        <article className="resume-sheet">
-          <FileText size={42} aria-hidden="true" />
-          <h3>JimmyYoon_Data_Analyst_Resume_2026.pdf</h3>
-          <p>
-            The resume in this repo is already a PDF and is linked from every resume CTA on the
-            site.
-          </p>
-          <div className="button-row">
-            <a className="paper-button button-dark" href={profile.resumeHref} download>
-              <Download size={18} aria-hidden="true" />
-              Download PDF
-            </a>
-            <a className="paper-button" href={profile.resumeHref} target="_blank" rel="noreferrer">
-              <ExternalLink size={18} aria-hidden="true" />
-              Open resume
-            </a>
+function Visual({
+  post,
+  active,
+  onDetails,
+  onRestart,
+}: {
+  post: Post
+  active: boolean
+  onDetails: (el: HTMLElement) => void
+  onRestart: () => void
+}) {
+  switch (post.kind) {
+    case 'intro':
+      return (
+        <div className="v-intro">
+          <div className="avatar-xl anim" aria-hidden="true">
+            {profile.initials}
           </div>
-        </article>
-        <div className="education-list">
-          <h3>Education</h3>
-          <ul>
-            {education.map((item) => (
-              <li key={item}>
-                <CheckCircle2 size={18} aria-hidden="true" />
-                {item}
+          <h2 className="hero-title">
+            {post.title.split(' ').map((w, i) => (
+              <span key={i} className="word anim" style={{ '--d': `${150 + i * 140}ms` } as CSSProperties}>
+                {w}{' '}
+              </span>
+            ))}
+          </h2>
+          <p className="hero-role anim" style={{ '--d': '650ms' } as CSSProperties}>
+            {profile.role}
+          </p>
+          <ul className="pills anim" style={{ '--d': '800ms' } as CSSProperties}>
+            <li>7+ years</li>
+            <li>SQL</li>
+            <li>Marketing Cloud</li>
+            <li>CS degree</li>
+          </ul>
+          <p className="swipe-hint" aria-hidden="true">
+            <ChevronUp size={22} /> swipe up
+          </p>
+        </div>
+      )
+    case 'stats':
+      return (
+        <div className="v-stats">
+          <h2 className="post-title anim">{post.title}</h2>
+          <ul className="stat-grid">
+            {post.metrics.map((m, i) => (
+              <li key={m.label} className="stat anim" style={{ '--d': `${120 + i * 110}ms` } as CSSProperties}>
+                <Counter metric={m} run={active} className="stat-num" />
+                <span className="stat-label">{m.label}</span>
               </li>
             ))}
           </ul>
         </div>
-      </div>
-    </ChapterSection>
-  )
-}
-
-function ContactPanel() {
-  return (
-    <section id="contact" className="story-panel contact-panel" aria-labelledby="contact-title">
-      <motion.div
-        className="contact-copy"
-        variants={fadeUp}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.55 }}
-      >
-        <p className="eyebrow">Contact</p>
-        <h2 id="contact-title">Looking for analyst IC roles where data turns into action.</h2>
-        <p>
-          Best fit: data analyst, marketing analyst, growth analyst, business analyst, lifecycle
-          analytics, or analytics-focused roles that need someone who can define the metric, build
-          the report, QA the workflow, and explain the recommendation.
-        </p>
-        <div className="contact-actions" aria-label="Contact links">
-          <a className="paper-button button-dark" href={`mailto:${profile.email}`}>
-            <Send size={18} aria-hidden="true" />
-            {profile.email}
-          </a>
-          <a className="paper-button" href={profile.linkedin} target="_blank" rel="noreferrer">
-            <Link2 size={18} aria-hidden="true" />
-            LinkedIn
-          </a>
-          <a className="paper-button" href={profile.github} target="_blank" rel="noreferrer">
-            <GitBranch size={18} aria-hidden="true" />
-            GitHub
-          </a>
+      )
+    case 'job':
+      return (
+        <div className="v-job">
+          <div className="job-head anim">
+            <span className="logo-mark" aria-hidden="true">
+              {post.company.charAt(0)}
+            </span>
+            <span className="date-pill">{post.dates}</span>
+          </div>
+          <h2 className="post-title anim" style={{ '--d': '100ms' } as CSSProperties}>
+            {post.company}
+          </h2>
+          <p className="job-role anim" style={{ '--d': '180ms' } as CSSProperties}>
+            {post.role}
+          </p>
+          <ul className={post.metrics.length > 1 ? 'rings' : 'rings rings-one'}>
+            {post.metrics.map((m, i) => (
+              <li key={m.label} className="anim" style={{ '--d': `${300 + i * 140}ms` } as CSSProperties}>
+                <Ring metric={m} run={active} />
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="story-btn anim"
+            style={{ '--d': '600ms' } as CSSProperties}
+            onClick={(e) => onDetails(e.currentTarget)}
+            aria-haspopup="dialog"
+          >
+            Read the full story <ChevronRight size={18} aria-hidden="true" />
+          </button>
         </div>
-      </motion.div>
-      <footer>
-        <span>Built from scratch for Jimmy Yoon.</span>
-        <a href="#hero">Back to top</a>
-      </footer>
-    </section>
+      )
+    case 'project':
+      return (
+        <div className="v-project">
+          <span className="date-pill anim">{post.dates}</span>
+          <h2 className="post-title anim" style={{ '--d': '100ms' } as CSSProperties}>
+            {post.org}
+          </h2>
+          <p className="job-role anim" style={{ '--d': '180ms' } as CSSProperties}>
+            {post.role}
+          </p>
+          <ul className="bars">
+            {post.metrics.map((m, i) => (
+              <li key={m.label} className="anim" style={{ '--d': `${300 + i * 140}ms` } as CSSProperties}>
+                <div className="bar-top">
+                  <Counter metric={m} run={active} className="bar-num" />
+                  <span>{m.label}</span>
+                </div>
+                <span className="bar-track" aria-hidden="true">
+                  <span className="bar-fill" style={{ '--w': `${Math.min(100, m.value * 2)}%` } as CSSProperties} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="story-btn anim"
+            style={{ '--d': '600ms' } as CSSProperties}
+            onClick={(e) => onDetails(e.currentTarget)}
+            aria-haspopup="dialog"
+          >
+            Read the full story <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )
+    case 'carousel':
+      return (
+        <div className="v-carousel">
+          <h2 className="post-title anim">{post.title}</h2>
+          <Carousel cards={post.cards} label={post.title} />
+        </div>
+      )
+    case 'skills':
+      return <Skills post={post} />
+    case 'education':
+      return (
+        <div className="v-edu">
+          <h2 className="post-title anim">{post.title}</h2>
+          <ul className="tickets">
+            {post.schools.map((s, i) => (
+              <li
+                key={s.name}
+                className={i % 2 ? 'ticket slide-r' : 'ticket slide-l'}
+                style={{ '--d': `${200 + i * 180}ms` } as CSSProperties}
+              >
+                <GraduationCap size={28} aria-hidden="true" />
+                <div>
+                  <h3>{s.what}</h3>
+                  <p>{s.name}</p>
+                  <p className="ticket-when">{s.when}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    case 'contact':
+      return (
+        <div className="v-contact">
+          <span className="check anim" aria-hidden="true">
+            <svg viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r="24" />
+              <path d="M15 27l7 7 15-16" />
+            </svg>
+          </span>
+          <h2 className="post-title anim" style={{ '--d': '250ms' } as CSSProperties}>
+            {post.title}
+          </h2>
+          <p className="contact-sub anim" style={{ '--d': '350ms' } as CSSProperties}>
+            You've seen the whole resume.
+          </p>
+          <div className="contact-grid anim" style={{ '--d': '450ms' } as CSSProperties}>
+            <a className="cbtn cbtn-main" href={`mailto:${profile.email}`}>
+              <Mail size={20} aria-hidden="true" />
+              <span>
+                Email me
+                <small>{profile.email}</small>
+              </span>
+            </a>
+            <a className="cbtn" href={profile.linkedin} target="_blank" rel="noreferrer">
+              <LinkedInMark /> LinkedIn
+            </a>
+            <a className="cbtn" href={profile.github} target="_blank" rel="noreferrer">
+              <GitHubMark /> GitHub
+            </a>
+            <a className="cbtn" href={profile.resumeHref} target="_blank" rel="noreferrer">
+              <Download size={20} aria-hidden="true" /> Resume
+            </a>
+            <button type="button" className="cbtn" onClick={onRestart}>
+              <RotateCcw size={20} aria-hidden="true" /> Watch again
+            </button>
+          </div>
+        </div>
+      )
+  }
+}
+
+function Skills({ post }: { post: Extract<Post, { kind: 'skills' }> }) {
+  const [pick, setPick] = useState(0)
+  const group = post.groups[pick]
+  return (
+    <div className="v-skills">
+      <h2 className="post-title anim">{post.title}</h2>
+      <p className="skills-help anim" style={{ '--d': '80ms' } as CSSProperties}>
+        Tap a category.
+      </p>
+      <div className="skill-tabs anim" role="group" aria-label="Skill categories" style={{ '--d': '140ms' } as CSSProperties}>
+        {post.groups.map((g, i) => (
+          <button
+            key={g.title}
+            type="button"
+            className={i === pick ? 'skill-tab is-on' : 'skill-tab'}
+            aria-pressed={i === pick}
+            onClick={() => setPick(i)}
+          >
+            {g.title}
+          </button>
+        ))}
+      </div>
+      <ul className="chips" key={group.title} aria-label={group.title} aria-live="polite">
+        {group.items.map((item, ii) => (
+          <li key={item} className="chip pop" style={{ '--d': `${200 + ii * 55}ms` } as CSSProperties}>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
-function ChapterSection({
-  id,
-  eyebrow,
-  title,
-  subtitle,
-  className,
-  children,
-}: {
-  id: string
-  eyebrow: string
-  title: string
-  subtitle?: string
-  className?: string
-  children: ReactNode
-}) {
+function useCount(target: number, run: boolean) {
+  const [value, setValue] = useState(0)
+  const reduced = prefersReducedMotion()
+  useEffect(() => {
+    if (!run || reduced) return
+    let frame = 0
+    const start = performance.now()
+    const duration = 1100
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      setValue(Math.round(target * (1 - (1 - t) ** 3)))
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(frame)
+      setValue(0)
+    }
+  }, [target, run, reduced])
+  if (!run) return 0
+  return reduced ? target : value
+}
+
+function metricText(m: Metric, n = m.value) {
+  return `${m.prefix ?? ''}${n}${m.suffix ?? ''}`
+}
+
+function Counter({ metric, run, className }: { metric: Metric; run: boolean; className: string }) {
+  const n = useCount(metric.value, run)
   return (
-    <section id={id} className={`story-panel chapter-panel ${className ?? ''}`} aria-labelledby={`${id}-title`}>
-      <motion.div
-        className="chapter-heading"
-        variants={fadeUp}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.5 }}
-        transition={{ duration: 0.5 }}
+    <span className={className}>
+      <span aria-hidden="true">{metricText(metric, n)}</span>
+      <span className="sr-only">{metricText(metric)}</span>
+    </span>
+  )
+}
+
+function Ring({ metric, run }: { metric: Metric; run: boolean }) {
+  const r = 42
+  const c = 2 * Math.PI * r
+  return (
+    <figure className="ring">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="ring-track" cx="50" cy="50" r={r} />
+        <circle
+          className="ring-fill"
+          cx="50"
+          cy="50"
+          r={r}
+          style={{ '--c': c, '--off': c * (1 - metric.value / 100) } as CSSProperties}
+        />
+      </svg>
+      <Counter metric={metric} run={run} className="ring-num" />
+      <figcaption>{metric.label}</figcaption>
+    </figure>
+  )
+}
+
+function Carousel({ cards, label }: { cards: Card[]; label: string }) {
+  const ref = useRef<HTMLUListElement>(null)
+  const [at, setAt] = useState(0)
+
+  useEffect(() => {
+    const list = ref.current
+    if (!list) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setAt(Number((e.target as HTMLElement).dataset.c))
+      },
+      { root: list, threshold: 0.6 },
+    )
+    Array.from(list.children).forEach((c) => observer.observe(c))
+    return () => observer.disconnect()
+  }, [])
+
+  const show = (i: number) => {
+    const list = ref.current
+    const el = list?.children[Math.max(0, Math.min(cards.length - 1, i))] as HTMLElement | undefined
+    if (list && el) list.scrollTo({ left: el.offsetLeft, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  return (
+    <div className="carousel anim" style={{ '--d': '150ms' } as CSSProperties}>
+      <ul
+        ref={ref}
+        className="slides"
+        data-hscroll
+        tabIndex={0}
+        aria-label={`${label}, ${cards.length} cards. Use left and right arrow keys.`}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault()
+            show(at + 1)
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            show(at - 1)
+          }
+        }}
       >
-        <span className="eyebrow">{eyebrow}</span>
-        <h2 id={`${id}-title`}>{title}</h2>
-        {subtitle ? <p>{subtitle}</p> : null}
-      </motion.div>
-      {children}
-    </section>
-  )
-}
-
-function PaperDashboard({ className }: { className: string }) {
-  return (
-    <div className={`paper-dashboard ${className}`}>
-      <span className="dash-chart" />
-      <span className="dash-line dash-line-a" />
-      <span className="dash-line dash-line-b" />
-      <span className="dash-line dash-line-c" />
+        {cards.map((card, i) => (
+          <li key={card.title} className="slide" data-c={i} aria-label={`${i + 1} of ${cards.length}`}>
+            <p className="slide-step">
+              {i + 1} of {cards.length}
+            </p>
+            <h3>{card.title}</h3>
+            <p className="slide-text">{card.text}</p>
+            {card.tags && (
+              <ul className="slide-tags">
+                {card.tags.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            )}
+            {card.href && (
+              <a className="slide-link" href={card.href} target="_blank" rel="noreferrer">
+                Open repo <ExternalLink size={16} aria-hidden="true" />
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="carousel-nav">
+        <button type="button" className="nav-btn" onClick={() => show(at - 1)} disabled={at === 0} aria-label="Previous card">
+          <ChevronLeft size={20} aria-hidden="true" />
+        </button>
+        <span className="dots" aria-hidden="true">
+          {cards.map((c, i) => (
+            <span key={c.title} className={i === at ? 'dot is-on' : 'dot'} />
+          ))}
+        </span>
+        <button
+          type="button"
+          className="nav-btn"
+          onClick={() => show(at + 1)}
+          disabled={at === cards.length - 1}
+          aria-label="Next card"
+        >
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   )
 }
 
-function PaperNotebook() {
+function DetailsSheet({ post, onClose }: { post: Post; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+  }, [])
+  if (!post.details) return null
+
+  // Keep Tab inside the sheet while it is open.
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return
+    const focusables = sheetRef.current?.querySelectorAll<HTMLElement>('button, a[href]')
+    if (!focusables || focusables.length === 0) return
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
   return (
-    <div className="paper-notebook">
-      <span />
-      <span />
-      <span />
+    <div className="sheet-layer" onKeyDown={trap}>
+      <button type="button" className="sheet-backdrop" aria-label="Close notes" tabIndex={-1} onClick={onClose} />
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sheet-title"
+        ref={sheetRef}
+        style={{ '--accent': post.theme.bg, '--on-accent': post.theme.ink } as CSSProperties}
+      >
+        <span className="sheet-grab" aria-hidden="true" />
+        <div className="sheet-head">
+          <h2 id="sheet-title">{post.details.heading}</h2>
+          <button type="button" className="sheet-close" onClick={onClose} ref={closeRef} aria-label="Close notes">
+            <X size={22} aria-hidden="true" />
+          </button>
+        </div>
+        <ul className="notes">
+          {post.details.items.map((item, i) => (
+            <li key={i} className="note" style={{ '--d': `${80 + i * 70}ms` } as CSSProperties}>
+              <span className="note-avatar" aria-hidden="true">
+                {profile.initials}
+              </span>
+              <div>
+                <p className="note-handle">
+                  @{profile.handle} <Check size={13} aria-hidden="true" />
+                </p>
+                <p>{item}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   )
 }
 
-function PaperCart() {
+function LinkedInMark() {
   return (
-    <div className="paper-cart">
-      <span className="cart-body">
-        <Rocket size={33} aria-hidden="true" />
-      </span>
-      <span className="cart-wheel wheel-left" />
-      <span className="cart-wheel wheel-right" />
-      <span className="cart-handle" />
-    </div>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z" />
+    </svg>
   )
 }
 
-function PaperLighthouse() {
+function GitHubMark() {
   return (
-    <div className="paper-lighthouse">
-      <span className="beam" />
-      <span className="tower" />
-      <span className="roof" />
-      <span className="window" />
-    </div>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z" />
+    </svg>
   )
 }
-
-function PaperTent() {
-  return (
-    <div className="paper-tent">
-      <span className="tent-back" />
-      <span className="tent-front" />
-      <span className="tent-door" />
-    </div>
-  )
-}
-
-function PaperMailbox() {
-  return (
-    <div className="paper-mailbox">
-      <Mail size={34} aria-hidden="true" />
-      <Sparkles size={20} aria-hidden="true" />
-    </div>
-  )
-}
-
-export default App

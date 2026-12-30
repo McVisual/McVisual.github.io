@@ -1,59 +1,38 @@
 # Jimmy Yoon Portfolio
 
-A React, TypeScript, Tailwind CSS, and Framer Motion portfolio site for Jimmy Yoon. The design recreates a playful notebook/papercraft portfolio experience from scratch with original code, original generated art, semantic content, recruiter-focused copy, and resume-backed analytics positioning.
+Jimmy's resume as a phone-style feed: visitors scroll (or swipe) through posts the way they would on TikTok or Instagram Reels. On a desktop the feed sits inside an iPhone frame; on a phone it fills the screen.
 
-## Tech Stack
+## Tech
 
-- Vite
-- React
-- TypeScript
-- Tailwind CSS
-- Framer Motion
+- Vite, React, TypeScript
+- Plain CSS (`src/index.css`): CSS scroll snap, container query units, keyframe animations
 - Lucide React icons
 
-## Content Sources
+## Content
 
-- Resume PDF: `public/assets/JimmyYoon_Data_Analyst_Resume_2026.pdf`
-- Original generated hero asset: `public/assets/papercraft-analytics-hero.png`
-- Optimized deployed hero asset: `public/assets/papercraft-analytics-hero.webp`
-- Public links used in the site:
-  - LinkedIn: `https://www.linkedin.com/in/jimmy-yoon-52953692`
-  - GitHub: `https://github.com/McVisual`
-  - Ravenous: `https://github.com/McVisual/Ravenous`
-  - Weather Card: `https://github.com/McVisual/weather-card`
-  - Image Gallery: `https://github.com/McVisual/image-gallery`
+All copy lives in `src/content.ts`, one entry per post. Every fact comes from the resume PDF in `public/assets/`. Keep it that way: no invented employers, dates or results.
 
-## Run Locally
+## Interactions
+
+- Scroll, swipe, arrow keys, PageUp/PageDown or j/k to move between posts; Home/End jump to the first and last
+- Double-tap or double-click a post to like it
+- Notes (speech bubble) opens the full resume bullets for that post
+- Share copies a deep link such as `https://mcvisual.github.io/#nationwide`
+- Respects `prefers-reduced-motion`
+
+## Run locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Vite will print the local development URL, usually `http://localhost:5173/`.
-
-## Build
+## Build and deploy
 
 ```bash
 npm run build
 ```
 
-The production build is written to `dist/`.
+Then copy `dist/index.html`, `dist/favicon.svg` and `dist/assets/*` to the repository root (remove the old hashed `assets/index-*.js` and `.css` files), keep `.nojekyll`, and push to `master`.
 
-## Preview Production Build
-
-```bash
-npm run preview
-```
-
-## Deploy
-
-This app can be deployed to any static host that supports Vite output, including GitHub Pages, Netlify, Vercel, Cloudflare Pages, or S3-style hosting.
-
-For GitHub Pages on a user site such as `mcvisual.github.io`, build normally and publish the contents of `dist/` to the Pages branch/source. For a project subpath, set Vite `base` in `vite.config.ts` before building.
-
-## Maintenance Notes
-
-- Project cards include TODO text only where public outcome details or live demo links are not available.
-- Replace TODOs with verified metrics, deployment links, or screenshots when they are approved for public use.
-- Keep the resume PDF filename stable unless `src/content.ts` is updated.
+`art/` holds the original papercraft artwork from the previous version; it is not deployed.
