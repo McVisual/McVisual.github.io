@@ -202,7 +202,7 @@ a {
 
 .hint {
   justify-self: start;
-  max-width: 220px;
+  max-width: 240px;
   margin: 0;
   padding: 14px 16px;
   border-radius: 16px;
@@ -371,6 +371,23 @@ kbd {
   scroll-snap-type: y mandatory;
   overscroll-behavior: contain;
   scrollbar-width: none;
+}
+
+@media (pointer: fine) {
+  .feed,
+  .slides {
+    cursor: grab;
+  }
+}
+
+.feed.is-dragging,
+.slides.is-dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+
+.feed.is-dragging * {
+  cursor: grabbing;
 }
 
 .feed::-webkit-scrollbar {

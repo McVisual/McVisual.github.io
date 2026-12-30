@@ -45,6 +45,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [bursts, setBursts] = useState<Burst[]>([])
   const wheelLock = useRef(0)
+  const drag = useRef<{ y: number; top: number; t: number; from: number; moved: boolean; id: number } | null>(null)
+  const swallowClick = useRef(false)
 
   const goTo = useCallback((index: number, instant = false) => {
     const feed = feedRef.current
@@ -146,6 +148,44 @@ export default function App() {
     goTo(activeRef.current + (e.deltaY > 0 ? 1 : -1))
   }
 
+  // Click and drag with a mouse, the way a finger swipes on a phone.
+  const onFeedPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+    if ((e.target as HTMLElement).closest('[data-hscroll]')) return
+    const feed = feedRef.current
+    if (!feed) return
+    drag.current = { y: e.clientY, top: feed.scrollTop, t: performance.now(), from: activeRef.current, moved: false, id: e.pointerId }
+  }
+
+  const onFeedPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current
+    const feed = feedRef.current
+    if (!d || !feed || e.pointerId !== d.id) return
+    const dy = e.clientY - d.y
+    if (!d.moved) {
+      if (Math.abs(dy) < 6) return
+      d.moved = true
+      feed.setPointerCapture(d.id)
+      feed.classList.add('is-dragging')
+    }
+    feed.scrollTop = d.top - dy
+  }
+
+  const onFeedPointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current
+    const feed = feedRef.current
+    drag.current = null
+    if (!d || !feed || !d.moved) return
+    swallowClick.current = true
+    const dy = e.clientY - d.y
+    const v = dy / Math.max(1, performance.now() - d.t)
+    const step = dy < -60 || v < -0.45 ? 1 : dy > 60 || v > 0.45 ? -1 : 0
+    goTo(d.from + step)
+    const release = () => feed.classList.remove('is-dragging')
+    feed.addEventListener('scrollend', release, { once: true })
+    window.setTimeout(release, 800)
+  }
+
   const toggleLike = (id: string, value?: boolean) =>
     setLiked((prev) => ({ ...prev, [id]: value ?? !prev[id] }))
 
@@ -194,7 +234,7 @@ export default function App() {
         <h1 className="side-name">{profile.name}</h1>
         <p className="side-role">{profile.role}</p>
         <p className="side-text">
-          My resume, as a feed. Scroll inside the phone, or use the arrow keys.
+          My resume, as a feed. Drag the screen up like a swipe, scroll, or use the arrow keys.
         </p>
         <nav aria-label="Jump to a post">
           <ol className="chapters">
@@ -249,6 +289,18 @@ export default function App() {
             ref={feedRef}
             tabIndex={-1}
             aria-label={`${profile.name}'s resume feed`}
+            onPointerDown={onFeedPointerDown}
+            onPointerMove={onFeedPointerMove}
+            onPointerUp={onFeedPointerUp}
+            onPointerCancel={onFeedPointerUp}
+            onDragStart={(e) => e.preventDefault()}
+            onClickCapture={(e) => {
+              if (swallowClick.current) {
+                swallowClick.current = false
+                e.preventDefault()
+                e.stopPropagation()
+              }
+            }}
           >
             {posts.map((post, i) => (
               <PostView
@@ -298,7 +350,7 @@ export default function App() {
       </div>
 
       <p className="hint" aria-hidden="true">
-        <kbd>↑</kbd> <kbd>↓</kbd> to scroll · double-click a post to like it
+        Drag the screen up or down, scroll, or press <kbd>↑</kbd> <kbd>↓</kbd>. Double-click a post to like it.
       </p>
     </div>
   )
@@ -775,6 +827,40 @@ function Carousel({ cards, label }: { cards: Card[]; label: string }) {
     const el = list?.children[Math.max(0, Math.min(cards.length - 1, i))] as HTMLElement | undefined
     if (list && el) list.scrollTo({ left: el.offsetLeft, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }
+  const cdrag = useRef<{ x: number; left: number; t: number; from: number; moved: boolean; id: number } | null>(null)
+  const cswallow = useRef(false)
+
+  const onDown = (e: React.PointerEvent<HTMLUListElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !ref.current) return
+    cdrag.current = { x: e.clientX, left: ref.current.scrollLeft, t: performance.now(), from: at, moved: false, id: e.pointerId }
+  }
+  const onMove = (e: React.PointerEvent<HTMLUListElement>) => {
+    const d = cdrag.current
+    const list = ref.current
+    if (!d || !list || e.pointerId !== d.id) return
+    const dx = e.clientX - d.x
+    if (!d.moved) {
+      if (Math.abs(dx) < 6) return
+      d.moved = true
+      list.setPointerCapture(d.id)
+      list.classList.add('is-dragging')
+    }
+    list.scrollLeft = d.left - dx
+  }
+  const onUp = (e: React.PointerEvent<HTMLUListElement>) => {
+    const d = cdrag.current
+    const list = ref.current
+    cdrag.current = null
+    if (!d || !list || !d.moved) return
+    cswallow.current = true
+    const dx = e.clientX - d.x
+    const v = dx / Math.max(1, performance.now() - d.t)
+    const step = dx < -50 || v < -0.45 ? 1 : dx > 50 || v > 0.45 ? -1 : 0
+    show(d.from + step)
+    window.setTimeout(() => list.classList.remove('is-dragging'), 500)
+  }
+
+
 
   return (
     <div className="carousel anim" style={{ '--d': '150ms' } as CSSProperties}>
@@ -783,6 +869,18 @@ function Carousel({ cards, label }: { cards: Card[]; label: string }) {
         className="slides"
         data-hscroll
         tabIndex={0}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onDragStart={(e) => e.preventDefault()}
+        onClickCapture={(e) => {
+          if (cswallow.current) {
+            cswallow.current = false
+            e.preventDefault()
+            e.stopPropagation()
+          }
+        }}
         aria-label={`${label}, ${cards.length} cards. Use left and right arrow keys.`}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') {
