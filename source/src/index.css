@@ -4,8 +4,6 @@
   --page-ink: #141414;
   --page-muted: #55534e;
   --line: rgba(20, 20, 20, 0.14);
-  --panel: #fbfaf7;
-  --panel-edge: rgba(20, 20, 20, 0.22);
   --display: 'Archivo', 'Arial Black', system-ui, sans-serif;
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -18,8 +16,6 @@
     --page-ink: light-dark(#141414, #f2f2f2);
     --page-muted: light-dark(#55534e, #a6a6a6);
     --line: light-dark(rgba(20, 20, 20, 0.14), rgba(255, 255, 255, 0.16));
-    --panel: light-dark(#fbfaf7, #1b1b1d);
-    --panel-edge: light-dark(rgba(20, 20, 20, 0.22), rgba(255, 255, 255, 0.24));
   }
 }
 
@@ -110,11 +106,10 @@ a {
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
   scrollbar-width: thin;
-  background: var(--panel);
-  border: 1px solid var(--panel-edge);
+  background: var(--page);
+  border: 1px solid var(--line);
   border-radius: 24px;
   padding: 24px;
-  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.35);
 }
 
 .side-kicker {
@@ -215,9 +210,7 @@ a {
   margin: 0;
   padding: 14px 16px;
   border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--panel-edge);
-  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.35);
+  background: var(--page);
   color: var(--page-muted);
   font-size: 14px;
 }
@@ -245,7 +238,6 @@ kbd {
   box-shadow:
     0 0 0 2px #2d2d2d,
     0 0 0 5px #111,
-    0 0 0 6px rgba(255, 255, 255, 0.35),
     0 40px 90px -20px rgba(0, 0, 0, 0.55);
 }
 
