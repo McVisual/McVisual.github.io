@@ -4,6 +4,7 @@
   --page-ink: #141414;
   --page-muted: #55534e;
   --line: rgba(20, 20, 20, 0.14);
+  --side: #e0ded7;
   --display: 'Archivo', 'Arial Black', system-ui, sans-serif;
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -16,6 +17,7 @@
     --page-ink: light-dark(#141414, #f2f2f2);
     --page-muted: light-dark(#55534e, #a6a6a6);
     --line: light-dark(rgba(20, 20, 20, 0.14), rgba(255, 255, 255, 0.16));
+    --side: light-dark(#e0ded7, #08080a);
   }
 }
 
@@ -106,7 +108,7 @@ a {
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
   scrollbar-width: thin;
-  background: var(--page);
+  background: var(--side);
   border: 1px solid var(--line);
   border-radius: 24px;
   padding: 24px;
